@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>نظام إدارة البيانات</title>
+  <meta name="theme-color" content="#0f172a">
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script>
+    // ========================================================
+    // 1. ضع رابط ومفتاح SUPABASE هنا في الأعلى مباشرة:
+    // ========================================================
+    const SUPABASE_URL = 'https://fdludppqwqztxlivohvr.supabase.co/rest/v1/_PROJECT_URL';
+    const SUPABASE_KEY = 'sb_publishable_auTkF3DDElNgEMztklCycg_-kgYxNm2.ANON_PUBLIC_KEY';
+  </script>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; -webkit-tap-highlight-color: transparent; }
+    .hidden-view { display: none !important; }
+  </style>
+  <link rel="manifest" id="pwa-manifest">
+</head>
+<body class="text-slate-800 pb-10">
+
+  <nav class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-3xl mx-auto px-3 py-3 flex justify-between items-center gap-2">
+      <div class="flex items-center gap-2.5 overflow-hidden">
+        <img id="nav-logo" src="" alt="Logo" class="w-10 h-10 rounded-full object-cover hidden shrink-0 border-2 border-emerald-400">
+        <div class="truncate">
+          <h1 id="nav-title" class="font-bold text-base text-emerald-400 truncate">جاري التحميل...</h1>
+          <p id="nav-subtitle" class="text-[11px] text-slate-300 truncate"></p>
+        </div>
+      </div>
+      <div class="flex gap-1.5 shrink-0">
+        <button onclick="copyShareLink('client')" class="bg-emerald-600 active:bg-emerald-700 text-xs px-2.5 py-2 rounded-lg font-semibold">🔗 مشاركة</button>
+        <button id="install-btn" class="hidden bg-blue-600 active:bg-blue-700 text-xs px-2.5 py-2 rounded-lg font-semibold">📲 تثبيت</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="toast" class="fixed bottom-5 left-4 right-4 max-w-md mx-auto bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl transform translate-y-24 opacity-0 transition-all duration-300 z-50 text-sm font-semibold text-center"></div>
+
+  <main id="client-view" class="max-w-xl mx-auto p-3 mt-2">
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4">
+      <h2 class="text-lg font-bold mb-3 text-slate-800 border-b pb-2">📝 تعبئة البيانات</h2>
+      <form id="client-form" class="space-y-3.5">
+        <div id="dynamic-fields-container" class="space-y-3.5"></div>
+        <button type="submit" id="submit-btn" class="w-full bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3.5 rounded-xl shadow text-base">إرسال البيانات</button>
+      </form>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <h3 class="font-bold text-base text-slate-800 border-b pb-2">💳 الدفع والتواصل المباشر</h3>
+      <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl flex justify-between items-center gap-2">
+        <div class="overflow-hidden">
+          <span class="text-xs font-bold text-amber-800 block">حساب شام كاش (Sham Cash):</span>
+          <span id="display-shamcash" class="font-mono font-bold text-sm text-slate-900 select-all break-all">---</span>
+        </div>
+        <button onclick="copyText(document.getElementById('display-shamcash').innerText)" class="bg-amber-500 active:bg-amber-600 text-white text-xs px-3 py-2 rounded-lg font-bold shrink-0">نسخ</button>
+      </div>
+      <div class="flex flex-wrap gap-2 pt-1" id="display-links"></div>
+    </div>
+  </main>
+
+  <section id="login-view" class="hidden-view max-w-md mx-auto p-4 mt-10">
+    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 text-center">
+      <div class="w-14 h-14 bg-slate-900 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">🔐</div>
+      <h2 class="text-lg font-bold mb-1">دخول لوحة الإدارة</h2>
+      <p class="text-xs text-slate-500 mb-5">مخصصة للمدير فقط</p>
+      <input type="password" id="admin-pass-input" placeholder="أدخل كلمة المرور" class="w-full border border-slate-300 rounded-xl px-4 py-3 mb-4 text-center text-base focus:outline-none focus:border-emerald-500">
+      <button onclick="verifyAdmin()" class="w-full bg-slate-900 active:bg-slate-800 text-white font-bold py-3 rounded-xl">دخول</button>
+      <button onclick="switchView('client')" class="mt-4 text-xs text-slate-500 underline block mx-auto">العودة لواجهة العملاء</button>
+    </div>
+  </section>
+
+  <section id="admin-view" class="hidden-view max-w-3xl mx-auto p-3 mt-2 space-y-4">
+    <div class="bg-slate-800 text-white p-3 rounded-2xl space-y-2">
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="showAdminTab('records')" class="bg-emerald-600 py-2.5 rounded-xl text-xs font-bold">📋 العملاء (<span id="records-count">0</span>)</button>
+        <button onclick="showAdminTab('settings')" class="bg-slate-700 py-2.5 rounded-xl text-xs font-bold">⚙️ الإعدادات والحقول</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="copyShareLink('admin')" class="bg-amber-600 py-2 rounded-xl text-xs font-bold">🔑 نسخ رابط الإدارة</button>
+        <button onclick="logoutAdmin()" class="bg-red-600 py-2 rounded-xl text-xs font-bold">خروج</button>
+      </div>
+    </div>
+
+    <div id="tab-records" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+      <div class="flex flex-col gap-2 mb-3">
+        <div class="flex justify-between items-center">
+          <h2 class="text-base font-bold">سجلات العملاء</h2>
+          <button onclick="exportJSON()" class="bg-slate-900 text-white text-xs px-3 py-1.5 rounded-lg font-bold">📥 تصدير JSON</button>
+        </div>
+        <input type="text" id="search-input" onkeyup="renderRecords()" placeholder="🔍 بحث بالاسم أو الرقم..." class="w-full border rounded-xl px-3 py-2 text-sm">
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-right border-collapse">
+          <thead id="records-thead" class="bg-slate-100 text-slate-700"></thead>
+          <tbody id="records-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-settings" class="hidden-view space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h3 class="font-bold text-base border-b pb-2">🎨 اسم التطبيق والشعار</h3>
+        <div>
+          <label class="block text-xs font-bold mb-1">اسم التطبيق</label>
+          <input type="text" id="set-title" class="w-full border rounded-xl p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">الوصف الفرعي</label>
+          <input type="text" id="set-subtitle" class="w-full border rounded-xl p-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-1">تغيير الشعار (Logo)</label>
+          <input type="file" id="set-logo-file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full border rounded-xl p-2 text-xs">
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h3 class="font-bold text-base border-b pb-2">💳 شام كاش والروابط</h3>
+        <div>
+          <label class="block text-xs font-bold mb-1">رقم حساب شام كاش</label>
+          <input type="text" id="set-shamcash" class="w-full border rounded-xl p-2.5 text-sm font-mono">
+        </div>
+        <div>
+          <label class="block text-xs font-bold mb-2">الروابط الخارجية</label>
+          <div id="admin-links-list" class="space-y-2 mb-3"></div>
+          <div class="space-y-2 bg-slate-50 p-3 rounded-xl border">
+            <input type="text" id="new-link-name" placeholder="اسم الزر (مثلاً: واتساب)" class="w-full border rounded-lg p-2 text-sm">
+            <input type="text" id="new-link-url" placeholder="الرابط (https://wa.me...)" class="w-full border rounded-lg p-2 text-sm">
+            <button onclick="addExternalLink()" class="w-full bg-blue-600 text-white py-2 rounded-lg text-xs font-bold">+ إضافة رابط</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <h3 class="font-bold text-base border-b pb-2">🛠️ إدارة الحقول</h3>
+        <div id="admin-fields-list" class="space-y-2"></div>
+        <div class="bg-slate-50 p-3 rounded-xl border space-y-2 mt-3">
+          <h4 class="text-xs font-bold text-slate-700">إضافة حقل جديد:</h4>
+          <input type="text" id="new-field-label" placeholder="اسم الحقل" class="w-full border rounded-lg p-2 text-sm">
+          <select id="new-field-type" class="w-full border rounded-lg p-2 text-sm">
+            <option value="text">نص عادي</option>
+            <option value="tel">رقم هاتف</option>
+            <option value="number">أرقام فقط</option>
+            <option value="date">تاريخ</option>
+            <option value="email">بريد إلكتروني</option>
+            <option value="textarea">نص طويل</option>
+          </select>
+          <label class="flex items-center gap-2 text-xs py-1">
+            <input type="checkbox" id="new-field-req"> حقل إجباري
+          </label>
+          <button onclick="addNewField()" class="w-full bg-emerald-600 text-white rounded-lg py-2 text-xs font-bold">+ إضافة الحقل</button>
+        </div>
+      </div>
+
+      <button onclick="saveAllSettings()" class="w-full bg-slate-900 active:bg-slate-800 text-white font-bold py-4 rounded-2xl shadow-lg text-base">💾 حفظ كافة التعديلات</button>
+    </div>
+  </section>
+
+  <script>
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    let appSettings = { title: '', subtitle: '', logo: '', sham_cash: '', links: [], fields: [] };
+    let allRecords = [];
